@@ -1,0 +1,24 @@
+[project]
+name = "mirador-assetfeed"
+version = "0.1.0"
+description = "A Mirador panel that shows which names on your watchlist are getting talked about, using AssetFeed mention counts."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+mirador-assetfeed = "mirador_assetfeed.plugin:main"
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["mirador_assetfeed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
