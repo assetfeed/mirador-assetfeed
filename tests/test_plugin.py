@@ -412,3 +412,38 @@ def test_settings_clamp_bad_config():
     assert s.days == 60 and s.spike == 2.0 and s.min_mentions == 0 and s.extra == {"AB": "crypto:foo"}
     assert Settings.from_config(None).days == 14
     assert Settings.from_config({"days": True}).days == 14
+
+
+def test_window_for_picks_a_size_the_api_accepts():
+    from mirador_assetfeed.plugin import ALLOWED_DAYS, window_for
+
+    assert [window_for(n) for n in (1, 7, 8, 15, 30, 31, 61, 90, 91, 365, 9999)] == [7, 7, 30, 30, 30, 90, 90, 90, 365, 365, 365]
+    assert all(window_for(n) in ALLOWED_DAYS for n in range(1, 400))
+
+
+def test_fetch_asks_for_an_allowed_window_and_keeps_only_the_days_wanted(monkeypatch):
+    import io
+    import json as jsonlib
+    import urllib.parse as parse
+
+    from mirador_assetfeed import plugin
+
+    asked = []
+
+    class Answer(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(request, timeout=0):
+        asked.append(dict(parse.parse_qsl(parse.urlparse(request.full_url).query)))
+        series = [{"date": f"2026-11-{n:02d}", "value": n} for n in range(1, 31)]
+        body = {"success": True, "data": {"asset": {"identifier": "bitcoin"}, "series": series}}
+        return Answer(jsonlib.dumps(body).encode())
+
+    monkeypatch.setattr(plugin.urllib.request, "urlopen", fake_urlopen)
+    points = plugin.fetch_mentions("crypto", "bitcoin", 15, "test-key")
+    assert asked[0]["days"] == "30"
+    assert len(points) == 15 and points[-1] == ("2026-11-30", 30.0)

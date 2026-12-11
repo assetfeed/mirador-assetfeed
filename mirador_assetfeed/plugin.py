@@ -25,6 +25,8 @@ from typing import Any, Callable
 PROTOCOL = 1
 TITLE = "AssetFeed mentions"
 API_PATH = "/api/v2/get_chart_data"
+# The API only accepts these window sizes, so a request for 15 days has to ask for 30.
+ALLOWED_DAYS = (7, 30, 90, 365)
 SPARK = "▁▂▃▄▅▆▇█"
 MAX_SYMBOLS = 60
 MAX_LINES = 200
@@ -140,8 +142,15 @@ class FetchError(Exception):
 Fetcher = Callable[[str, str, int, str], list[tuple[str, float | None]]]
 
 
+def window_for(days: int) -> int:
+    """The smallest window the API accepts that still covers the days we want."""
+    return next((size for size in ALLOWED_DAYS if size >= days), ALLOWED_DAYS[-1])
+
+
 def fetch_mentions(kind: str, identifier: str, days: int, key: str) -> list[tuple[str, float | None]]:
-    query = urllib.parse.urlencode({"class": kind, "identifier": identifier, "kind": "mentions", "days": days})
+    query = urllib.parse.urlencode(
+        {"class": kind, "identifier": identifier, "kind": "mentions", "days": window_for(days)}
+    )
     request = urllib.request.Request(
         f"{api_base()}{API_PATH}?{query}",
         headers={"X-Api-Token": key, "Accept": "application/json", "User-Agent": "mirador-assetfeed"},
@@ -161,7 +170,7 @@ def fetch_mentions(kind: str, identifier: str, days: int, key: str) -> list[tupl
         raise FetchError("offline") from None
     except (ValueError, UnicodeDecodeError):
         raise FetchError("bad answer") from None
-    return parse_series(body, identifier)
+    return parse_series(body, identifier)[-days:]
 
 
 def parse_series(body: Any, identifier: str) -> list[tuple[str, float | None]]:
